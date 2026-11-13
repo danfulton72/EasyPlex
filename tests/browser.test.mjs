@@ -181,6 +181,8 @@ test('signed-in app: exit, options, library, playback, failure, settings', async
   // Library: options include sort and unwatched filter.
   await key('up'); await key('right'); await key('enter', 800);
   assert.match(await text('.lib-title'), /Films/);
+  // The recently-added rail fetches the newest UNPLAYED items (unwatched=1).
+  assert.ok(seen.some(r => r.path === '/library/sections/1/all' && r.query.includes('unwatched=1') && r.query.includes('addedAt')));
   await key('menu');
   const libItems = await list('.ep-options .hx-menu-item');
   assert.ok(libItems[1].startsWith('✓') && libItems.includes('Show unwatched only'));

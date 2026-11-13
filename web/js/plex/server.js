@@ -122,13 +122,16 @@ export class Server {
 
   // Recently added items within ONE section (Option A). Shows use type=episode
   // so a freshly added series surfaces its newest episodes, not just the show.
-  // Trimmed to `limit`, deduped against in-progress items, and capped at one
-  // item per creator (channel/show for shows, studio/director for movies) so a
-  // single prolific source doesn't fill the whole row. Pass `watching` (the
-  // onDeck list) to reuse it across many sections instead of refetching.
+  // Played-through items are excluded by the server (unwatched=1: PMS drops
+  // anything fully watched, including manually scrobbled items; in-progress
+  // items stay and are caught by the onDeck dedupe below). Trimmed to `limit`,
+  // deduped against in-progress items, and capped at one item per creator
+  // (channel/show for shows, studio/director for movies) so a single prolific
+  // source doesn't fill the whole row. Pass `watching` (the onDeck list) to
+  // reuse it across many sections instead of refetching.
   async recentItems(sectionId, { type, limit = 12, isShow = false, watching } = {}) {
     const [res, deck] = await Promise.all([
-      this.items(sectionId, 0, limit * 3, { sort: 'addedAt:desc', type }),
+      this.items(sectionId, 0, limit * 3, { sort: 'addedAt:desc', type, filter: { unwatched: 1 } }),
       watching || this.onDeck(),
     ]);
     return _dedupeRecent(res.items, deck, limit, isShow);
@@ -136,7 +139,8 @@ export class Server {
 
   // One "Recently Added" row PER library for the Home screen (Option B, revised):
   // each movie/show section contributes a row titled "Recent <library>", holding
-  // that library's newest items (one per creator, deduped vs in-progress).
+  // that library's newest UNPLAYED items (played-through items are excluded
+  // server-side via unwatched=1), one per creator, deduped vs in-progress.
   // Libraries with nothing new are omitted. Fetches onDeck once up front.
   async recentByLibrary(sections, { limit = 12 } = {}) {
     const watching = await this.onDeck();
@@ -144,7 +148,7 @@ export class Server {
       const isShow = s.type === 'show';
       const recType = isShow ? 4 : 1; // 4 = episode, 1 = movie
       try {
-        const res = await this.items(s.key, 0, limit * 3, { sort: 'addedAt:desc', type: recType });
+        const res = await this.items(s.key, 0, limit * 3, { sort: 'addedAt:desc', type: recType, filter: { unwatched: 1 } });
         return { section: s, items: res.items };
       } catch (e) { return { section: s, items: [] }; }
     }));
