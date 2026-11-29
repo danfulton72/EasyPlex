@@ -5,11 +5,11 @@
 // the "XX|" prefix Dispatcharr channel names carry (offered only if there are
 // two or more). Number entry searches every channel, not just the list shown.
 import { h, setText } from '../../util/dom.js';
-import { getRaw, setRaw } from '../../util/store.js';
+import { get, getRaw, setRaw } from '../../util/store.js';
 import { signOut } from '../../session.js';
 import { showOptions } from '../../ui/options.js';
 import { channelLabel, channelGroup, chanKey, findByNumber, epgProviderPaths, channelRowsFrom, safeObject, localDate, airingBounds } from './helpers.js';
-import { parseXmltv, extractDispatcharrEpgUrl, epgUrlFromHdhrBase, matchPlexAiring } from './epg.js';
+import { parseXmltv, extractDispatcharrEpgUrl, epgUrlFromHdhrBase, matchPlexAiring, rewriteUrlOrigin } from './epg.js';
 
 const FAV_KEY = 'easyplexLiveFavourites';
 const FILTER_KEY = 'easyplexLiveFilter';
@@ -105,6 +105,10 @@ export function createChannels(ctx) {
     const epg = state.epg;
     const firstDevice = ((state.dvrs[0] && (state.dvrs[0].Device || state.dvrs[0].Devices)) || [])[0] || {};
     epg.url = extractDispatcharrEpgUrl(state.dvrs) || epgUrlFromHdhrBase(firstDevice.uri || '');
+    // A per-box base (Settings → Dispatcharr server) re-points the feed at a
+    // LAN address when this box cannot resolve the hostname Plex reports.
+    const base = get('dispatcharrBase', '') || '';
+    if (base) epg.url = rewriteUrlOrigin(epg.url, base);
     if (!epg.url) { epg.source = 'plex'; return false; }
     const controller = (typeof AbortController !== 'undefined') ? new AbortController() : null;
     const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : 0;

@@ -76,6 +76,7 @@ export function SettingsScreen() {
       { label: 'Plex user', value: session.user ? session.user.title : '—', run: switchUser, action: 'Switch user' },
       { label: 'Unlink Plex account', value: 'Sign out', run: doSignOut },
       { label: 'Start screen', value: START_LABELS[store.get('startScreen', 'home')] || 'Home', run: chooseStart },
+      { label: 'Dispatcharr server (Live TV)', value: dispatcharrBaseValue(), run: dispatcharrBaseSettings },
       isAdmin() ? {
         label: 'Dispatcharr VOD', value: vodConfig() ? vodConfig().username + ' @ ' + vodConfig().server.replace(/^https?:\/\//, '') : 'Not set up',
         run: () => router.push(VodSetupScreen({ onSaved: build })),
@@ -161,6 +162,54 @@ export function SettingsScreen() {
       items: Object.keys(START_LABELS).map(k => ({
         label: START_LABELS[k], checked: k === cur, run: () => { store.set('startScreen', k); build(); },
       })),
+    });
+  }
+
+  // Per-box Dispatcharr base: when this box cannot resolve the hostname Plex
+  // reports (e.g. its DNS answers the public address), Live TV re-points the
+  // EPG feed, HDHR tuner and stream urls at this LAN address instead.
+  function dispatcharrBaseValue() {
+    const base = store.get('dispatcharrBase', '') || '';
+    return base ? base.replace(/^https?:\/\//, '') : 'Auto (from Plex DVR)';
+  }
+
+  function dispatcharrBaseSettings() {
+    const cur = store.get('dispatcharrBase', '') || '';
+    const opts = [
+      { label: 'Set address…', run: () => {
+          const value = window.prompt('Dispatcharr address (http://IP:port)', cur);
+          if (value == null) return;
+          const s = String(value).trim();
+          if (!s) { store.set('dispatcharrBase', ''); toast('Dispatcharr server cleared'); }
+          else {
+            try {
+              const u = new URL(/^https?:\/\//i.test(s) ? s : 'http://' + s);
+              if (!['http:', 'https:'].includes(u.protocol) || u.username || u.password || u.search || u.hash)
+                throw new Error('Invalid URL');
+              store.set('dispatcharrBase', u.origin);
+              toast('Dispatcharr server saved — Live TV will use it');
+            } catch (e) { toast('Enter a valid http:// or https:// address'); }
+          }
+          build(); dispatcharrBaseSettings();
+        } },
+      { label: 'Verify connection', run: async () => {
+          const base = store.get('dispatcharrBase', '') || '';
+          if (!base) { toast('Set the address first'); return; }
+          toast('Checking Dispatcharr…', 1500);
+          try {
+            const r = await fetch(base + '/hdhr/lineup.json');
+            const rows = r.ok ? await r.json() : null;
+            toast(Array.isArray(rows) ? 'Connected · ' + rows.length + ' channels' : 'No channel list (HTTP ' + r.status + ')', 3000);
+          } catch (e) { toast('Could not reach Dispatcharr', 4000); }
+        } },
+      cur ? { label: 'Clear address', run: () => {
+          store.set('dispatcharrBase', ''); toast('Dispatcharr server cleared'); build(); dispatcharrBaseSettings();
+        } } : null,
+    ].filter(Boolean);
+    showOptions({
+      title: 'Dispatcharr server (Live TV)',
+      subtitle: 'Re-points this box\'s Live TV EPG and streams here. Empty = use the address Plex reports.',
+      items: opts,
     });
   }
 

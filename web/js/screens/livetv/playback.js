@@ -3,7 +3,9 @@
 // watching, and what happens when a stream fails.
 import { setText } from '../../util/dom.js';
 import { showOptions, closeOptions } from '../../ui/options.js';
+import * as store from '../../util/store.js';
 import { airingBounds, hhmm, titleOf, rangeOf, channelLabel, liveShape } from './helpers.js';
+import { rewriteUrlOrigin } from './epg.js';
 
 export function createPlayback(ctx) {
   // playing = row on screen; last = previous channel; target = where zapping
@@ -36,10 +38,19 @@ export function createPlayback(ctx) {
 
   // ---- Dispatcharr ------------------------------------------------------------
 
+  // Per-box Dispatcharr base (Settings → Dispatcharr server): when this box
+  // cannot resolve the hostname Plex reports, Live TV re-points the EPG feed,
+  // the HDHR tuner and the stream urls at a LAN address instead.
+  function dispatcharrBase() {
+    return store.get('dispatcharrBase', '') || '';
+  }
+
   function tunerDeviceUri() {
+    const base = dispatcharrBase();
     for (const dvr of ctx.channels.state.dvrs) {
       for (const device of dvr.Device || dvr.Devices || []) {
-        if (typeof device.uri === 'string' && /\/hdhr\/?$/.test(device.uri)) return device.uri;
+        if (typeof device.uri === 'string' && /\/hdhr\/?$/.test(device.uri))
+          return rewriteUrlOrigin(device.uri, base);
       }
     }
     return '';
@@ -81,8 +92,9 @@ export function createPlayback(ctx) {
     }
     if (!candidate) throw new Error('No Dispatcharr lineup match for ' + row.channel +
       ' (ids ' + ids.join(',') + '; ' + rows.length + ' available)');
-    const url = String(candidate.URL || '');
+    let url = String(candidate.URL || '');
     if (!/^https?:\/\//i.test(url)) throw new Error('Channel has no HTTP stream URL');
+    url = rewriteUrlOrigin(url, dispatcharrBase());
     state.lastSource = 'direct';
     start(url, row);
   }

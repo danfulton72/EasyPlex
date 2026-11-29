@@ -8,7 +8,7 @@ process.env.TZ = 'UTC';
 
 import {
   xmltvTsToMillis, decodeEntities, parseXmltv, dayShowsFor, darrIds,
-  extractDispatcharrEpgUrl, epgUrlFromHdhrBase, matchPlexAiring,
+  extractDispatcharrEpgUrl, epgUrlFromHdhrBase, matchPlexAiring, rewriteUrlOrigin,
 } from '../web/js/screens/livetv/epg.js';
 
 const NOV1_NOON = Date.UTC(2026, 10, 1, 12, 0, 0);
@@ -143,4 +143,32 @@ test('matchPlexAiring returns the closest airing within tolerance', () => {
   assert.equal(matchPlexAiring(shows, far), null);
   // Unparseable programme -> null.
   assert.equal(matchPlexAiring(shows, { Media: [{ beginsAt: '' }] }), null);
+});
+
+test('rewriteUrlOrigin re-points an http(s) url at a LAN base, keeping path + query', () => {
+  assert.equal(
+    rewriteUrlOrigin('https://dispatcharr.danfulton.com/output/epg?cachedlogos=false&prev_days=2', 'http://192.168.1.31:9191'),
+    'http://192.168.1.31:9191/output/epg?cachedlogos=false&prev_days=2');
+  assert.equal(
+    rewriteUrlOrigin('https://dispatcharr.danfulton.com/hdhr', 'http://192.168.1.31:9191'),
+    'http://192.168.1.31:9191/hdhr');
+  // A base without an explicit port keeps the target port out of the result.
+  assert.equal(
+    rewriteUrlOrigin('https://dispatcharr.danfulton.com/proxy/ts/stream/abc', 'http://10.0.0.5'),
+    'http://10.0.0.5/proxy/ts/stream/abc');
+});
+
+test('rewriteUrlOrigin leaves urls alone when base is empty/invalid or the origin matches', () => {
+  const u = 'http://a.b:9191/x?y=1';
+  assert.equal(rewriteUrlOrigin(u, ''), u);
+  assert.equal(rewriteUrlOrigin(u, 'not a url'), u);
+  // Scheme or port differ from the base origin -> rewritten.
+  assert.equal(rewriteUrlOrigin('https://a.b/x', 'http://a.b:9191'), 'http://a.b:9191/x');
+  assert.equal(rewriteUrlOrigin('http://a.b:9191/other', u), 'http://a.b:9191/other'); // same origin -> unchanged
+  assert.equal(rewriteUrlOrigin('', 'http://192.168.1.31:9191'), '');
+  assert.equal(rewriteUrlOrigin(null, 'http://192.168.1.31:9191'), '');
+  // Non-http input is untouched.
+  assert.equal(rewriteUrlOrigin('lineup://x/http://a.b/epg', 'http://1.2.3.4'), 'lineup://x/http://a.b/epg');
+  // A non-http base never re-points.
+  assert.equal(rewriteUrlOrigin('http://a.b:9191/x', 'ftp://1.2.3.4'), 'http://a.b:9191/x');
 });

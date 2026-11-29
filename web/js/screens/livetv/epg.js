@@ -168,6 +168,22 @@ export function epgUrlFromHdhrBase(baseUri) {
   return u.toString();
 }
 
+// Re-point an http(s) url at a base address (scheme + host + port), keeping
+// its path and query. Empty or invalid base, unparseable input, or a url that
+// already points at the same origin: the url is returned unchanged.
+export function rewriteUrlOrigin(url, base) {
+  const raw = String(url || '');
+  if (!raw || !base) return raw;
+  let u, b;
+  try { u = new URL(raw); b = new URL(String(base)); } catch (e) { return raw; }
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') return raw;
+  if (b.protocol !== 'http:' && b.protocol !== 'https:') return raw;
+  if (u.origin === b.origin) return raw;
+  u.protocol = b.protocol;
+  u.host = b.host;
+  return u.toString();
+}
+
 // Pick the Plex airing that corresponds to a Dispatcharr-sourced programme,
 // so its guid/ratingKey can be borrowed for recording. Match on the start time
 // (both come from the same EPG, so the times line up); return the closest
