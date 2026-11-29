@@ -258,7 +258,11 @@ test('Dispatcharr VOD: set up in Settings, browse, details, play, resume', async
   for (let i = 0; i < 6; i++) await key('right');
   await key('enter', 600);
   assert.ok((await list('.setting-value')).includes('Not set up'));
-  for (let i = 0; i < 4; i++) await key('down');
+  // Navigate to the VOD row by label (row order can shift as settings rows are added).
+  const rows = await list('.setting-label');
+  const vodRow = rows.lastIndexOf('Dispatcharr VOD');
+  assert.ok(vodRow >= 0, 'Dispatcharr VOD row present in settings');
+  for (let i = 0; i < vodRow; i++) await key('down');
   await key('enter', 800);
   assert.equal(await page.inputValue('.vod-input >> nth=0'), 'http://xtream.test');
   assert.match(await text('.vod-setup-status'), /from your Plex Live TV tuner/);
@@ -379,7 +383,11 @@ test('VOD categories by profile: the admin limits a child to suitable categories
   await key('up');
   for (let i = 0; i < 7; i++) await key('right');
   await key('enter', 800);
-  for (let i = 0; i < 4; i++) await key('down');
+  // Navigate to the VOD row by label (row order can shift as settings rows are added).
+  const rows7 = await list('.setting-label');
+  const vodRow7 = rows7.lastIndexOf('Dispatcharr VOD');
+  assert.ok(vodRow7 >= 0, 'Dispatcharr VOD row present in settings');
+  for (let i = 0; i < vodRow7; i++) await key('down');
   await key('enter', 600);
   assert.deepEqual((await list('.vod-setup .setting-label')).slice(3), ['Test and save', 'Categories for each profile…', 'Remove VOD from EasyPlex']);
   await key('down'); await key('down'); await key('down'); await key('down');
