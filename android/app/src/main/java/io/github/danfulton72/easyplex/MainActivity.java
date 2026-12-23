@@ -343,6 +343,11 @@ public final class MainActivity extends Activity {
                     .buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build());
                 nativeView = new PlayerView(MainActivity.this);
                 nativeView.setUseController(false);
+                // Paint the letterbox/pillarbox area black. The PlayerView's content
+                // frame is resized to the video aspect ratio and centred, so with a
+                // transparent background the bars would show the activity window
+                // background (Theme.Material grey #303030) instead of black.
+                nativeView.setBackgroundColor(Color.BLACK);
                 nativeView.setPlayer(nativePlayer);
                 nativeView.setFocusable(false);
                 nativeView.setFocusableInTouchMode(false);
